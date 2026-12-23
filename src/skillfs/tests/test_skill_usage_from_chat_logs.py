@@ -116,6 +116,17 @@ class TestUnreadableLogs(ChatLogsTestCase):
 
 
 class TestSkillArguments(ChatLogsTestCase):
+    def test_blank_current_names_do_not_hide_legacy_invocations(self):
+        self.write_log([event([
+            {"functionCall": {"name": "skill", "args": {"name": name, "skill": "legacy"}}}
+            for name in ("", "  ", None)
+        ] + [skill_call("   ")])])
+        proc = self.run_cli("--all-tools")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("skill: 4", proc.stdout)
+        self.assertIn("legacy: 3", proc.stdout)
+        self.assertIn("Total skill invocations: 3", proc.stdout)
+
     def test_invocations_are_distinct_from_list_requests(self):
         def call(**args):
             return {"functionCall": {"name": "skill", "args": args}}
