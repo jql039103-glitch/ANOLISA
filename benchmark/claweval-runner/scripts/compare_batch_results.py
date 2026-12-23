@@ -122,7 +122,13 @@ def load_batch(path: Path) -> dict[str, Outcome]:
                         f"trials must be an array of objects or null: {task_id}"
                     )
                 trials = len(trial_data)
-                error_trials = sum(bool(trial.get("error")) for trial in trial_data)
+                error_trials = 0
+                for trial in trial_data:
+                    trial_error = trial.get("error")
+                    if trial_error is not None and not isinstance(trial_error, str):
+                        raise ValueError(f"trial error must be a string or null: {task_id}")
+                    if trial_error:
+                        error_trials += 1
             outcomes[task_id] = Outcome(
                 status, _score(item.get("avg_score")), trials, error_trials
             )

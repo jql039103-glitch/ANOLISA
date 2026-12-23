@@ -320,6 +320,8 @@ def test_empty_batches_emit_headers(tmp_path: Path):
         [task("x", True, 0.2, error=True)],
         [task("x", True, 0.2, trials={})],
         [task("x", True, 0.2, trials=[None])],
+        [task("x", True, 0.2, trials=[{"error": False}])],
+        [task("x", True, 0.2, trials=[{"error": ["failure"]}])],
     ],
 )
 def test_invalid_source_preserves_previous_output(tmp_path: Path, bad):
