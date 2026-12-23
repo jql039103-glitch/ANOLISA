@@ -252,7 +252,12 @@ def main():
         if not root.is_dir():
             ap.error(f"--root: no such dir: {root}")
         if args.run is None:
-            runs = sorted(p for p in root.iterdir() if p.is_dir() and p.resolve().parent == root)
+            # A sibling alias such as latest is selectable by name, but
+            # the default scan already visits the target directory.
+            runs = sorted(
+                p for p in root.iterdir()
+                if p.is_dir() and not p.is_symlink() and p.resolve().parent == root
+            )
     except (OSError, RuntimeError, ValueError) as exc:
         ap.error(f"--root: {exc}")
 
