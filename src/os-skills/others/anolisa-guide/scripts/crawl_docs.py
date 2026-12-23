@@ -294,8 +294,11 @@ def _convert_guide(html: str) -> str:
     options = dict(heading_style="ATX", bullets="-", strip=["script", "style"], table_infer_header=True)
     table_markup = "<table" in html and ("<img" in html or "<br" in html or "|" in html)
     has_labels = ("<a " in html or "<img" in html) and any(c in html for c in "[]\\`")
-    if "<pre" not in html and not has_labels and not table_markup:
+    if "<pre" not in html and "<ol" not in html and not has_labels and not table_markup:
         return markdownify.markdownify(html, **options)
+
+    numbered = set()
+    labels = {}
 
     class GuideConverter(markdownify.MarkdownConverter):
 
@@ -309,6 +312,26 @@ def _convert_guide(html: str) -> str:
                     protect_targets=False,
                 )
             return escape(text, parent_tags)
+
+        def convert_li(self, el: Any, text: str, *args: Any, **kwargs: Any) -> str:
+            parent = el.parent
+            if parent.name == "ol" and id(parent) not in numbered:
+                numbered.add(id(parent))
+                items = parent.find_all("li", recursive=False)
+                reverse = parent.has_attr("reversed")
+                if reverse or any(item.has_attr("value") for item in items):
+                    step = -1 if reverse else 1
+                    value = len(items) if reverse else 1
+                    for item in items:
+                        raw = item.get("value", parent.get("start") if item is items[0] else None)
+                        if raw is not None and re.fullmatch(r"[+-]?[0-9]{1,18}", raw.strip()):
+                            value = int(raw)
+                        labels[id(item)] = value
+                        value += step
+            if id(el) in labels:
+                # Markdown renderers renumber lists even with explicit markers.
+                return f"{labels[id(el)]}\\. {text.strip()}\n\n"
+            return super().convert_li(el, text, *args, **kwargs)
 
         def convert_br(self, el: Any, text: str, *args: Any, **kwargs: Any) -> str:
             # A physical newline would split the row. Use the same inline

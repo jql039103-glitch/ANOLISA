@@ -107,6 +107,16 @@ class PreLineBreakMarkdownTests(unittest.TestCase):
         self.assertEqual(rows[0], "| Action<br>Command | Unit |")
         self.assertEqual(rows[2], "| `stop`<br>`start` | demo |")
 
+    def test_authored_step_numbers_survive_list_conversion(self):
+        saved = self._saved('<ol start="4"><li>four</li><li value="9">nine</li><li>ten</li></ol>')
+        self.assertIn("9\\. nine", saved)
+        self.assertIn("10\\. ten", saved)
+        reverse = self._saved("<ol reversed><li>second</li><li>first</li></ol>")
+        self.assertIn("2\\. second", reverse)
+        self.assertIn("1\\. first", reverse)
+        plain = self._saved("<ol><li>one</li><li>two</li></ol>")
+        self.assertIn("1. one", plain)
+
     def test_prose_tables_and_long_fences_keep_their_layout(self) -> None:
         content = self._saved(
             "<p>note<br>line</p>"
