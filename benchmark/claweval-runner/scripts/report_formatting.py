@@ -138,6 +138,16 @@ def validate_pass_flags(data: list[dict[str, Any]]) -> None:
         if overall is not None and not isinstance(overall, bool):
             raise ValueError(f"task[{index}].avg_passed must be a boolean or null")
         for trial_index, trial in enumerate(task.get("trials", [])):
+            for field in ("input_tokens", "output_tokens"):
+                value = trial.get(field)
+                if value is None:
+                    continue
+                integral = type(value) is int or (isinstance(value, float) and value.is_integer())
+                if not integral or value < 0:
+                    raise ValueError(
+                        f"task[{index}].trials[{trial_index}].{field} must be "
+                        "a nonnegative integer or null"
+                    )
             passed = trial.get("passed")
             if passed is not None and not isinstance(passed, bool):
                 raise ValueError(

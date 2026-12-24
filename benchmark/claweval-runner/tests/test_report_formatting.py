@@ -311,6 +311,31 @@ def test_invalid_batch_pass_flags_preserve_previous_summary(
     assert json.loads(source.read_text(encoding="utf-8")) == batch
 
 
+@pytest.mark.parametrize("field", ["input_tokens", "output_tokens"])
+@pytest.mark.parametrize("invalid", [-3, True, 1.25, "15"])
+def test_bad_usage_cannot_change_published_total(entrypoint, field, invalid):
+    data = [{"task_id": "T1", "trials": [{"input_tokens": 20}, {field: invalid}]}]
+    with pytest.raises(ValueError, match=field):
+        entrypoint.validate_pass_flags(data)
+    data[0]["trials"][1][field] = 2.0
+    entrypoint.validate_pass_flags(data)
+
+
+def test_unknown_usage_does_not_erase_measured_tokens(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    import analyze
+
+    data = [{"task_id": "T1", "trials": [
+        {"input_tokens": 12, "output_tokens": None},
+        {"input_tokens": None, "output_tokens": 3},
+        {},
+    ]}]
+    analyze.validate_pass_flags(data)
+    result = analyze.build_structured_data(data, {}, "run")
+    assert result["summary"]["total_tokens"] == 15
+    assert result["tasks"][0]["trials"][0]["output_tokens"] is None
+
+
 def test_archive_keeps_unknown_and_boolean_pass_flags(
     entrypoint: ModuleType,
 ) -> None:

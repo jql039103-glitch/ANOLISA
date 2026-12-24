@@ -362,8 +362,8 @@ def build_structured_data(data: list, reports: dict, trace_name: str) -> dict:
     passed_trials = sum(count_passed_trials(t.get("trials", [])) for t in data)
 
     # Aggregate token/time stats from batch data
-    total_input = sum(tr.get("input_tokens", 0) for t in data for tr in t.get("trials", []))
-    total_output = sum(tr.get("output_tokens", 0) for t in data for tr in t.get("trials", []))
+    total_input = sum(int(tr.get("input_tokens") or 0) for t in data for tr in t.get("trials", []))
+    total_output = sum(int(tr.get("output_tokens") or 0) for t in data for tr in t.get("trials", []))
     total_time = sum(tr.get("wall_time_s", 0) for t in data for tr in t.get("trials", []))
 
     # Build task list
