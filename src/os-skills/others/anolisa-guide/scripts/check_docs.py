@@ -111,9 +111,10 @@ def _configure_stdio_utf8() -> None:
 
 def get_crawl_time(filepath: Path) -> datetime | None:
     """从文件中提取爬取时间，并转换成 UTC。"""
-    if filepath.is_symlink() or not filepath.is_file():
-        return None
     try:
+        # The page may become inaccessible between enumeration and this check.
+        if filepath.is_symlink() or not filepath.is_file():
+            return None
         header_lines: list[str] = []
         with filepath.open("r", encoding="utf-8") as handle:
             for line_index in range(10):

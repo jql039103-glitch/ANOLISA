@@ -36,6 +36,23 @@ class FreshnessTimestampTests(unittest.TestCase):
                 )
                 return check_docs.check_freshness(folder)
 
+    def test_page_stat_failure_after_listing_is_incomplete(self):
+        original = Path.is_file
+
+        def fail_second_check(path):
+            if path.name == "5.md":
+                checks.append(path)
+                if len(checks) == 2:
+                    raise OSError("cache temporarily unavailable")
+            return original(path)
+
+        checks = []
+        with patch.object(Path, "is_file", fail_second_check):
+            fresh, message = self.check_stamps(["2026-10-02T12:00:00+00:00"])
+        self.assertEqual(len(checks), 2)
+        self.assertIsNone(fresh)
+        self.assertIn("12/13", message)
+
     def test_recent_offset_timestamp(self):
         for stamp in ("2026-10-02T12:00:00+00:00", "2026-10-02T20:00:00+08:00"):
             with self.subTest(stamp=stamp):
