@@ -1090,6 +1090,47 @@ def test_duplicate_answer_preserves_prior_trace(tmp_path: Path, fields: str) -> 
         list(dialogue_messages(str(session)))
 
 
+def test_dialogue_messages_drop_unneeded_media_and_tool_arguments(tmp_path: Path) -> None:
+    from ce_runner.session_order import dialogue_messages
+
+    session = tmp_path / "session.jsonl"
+    session.write_text(
+        json.dumps(
+            {
+                "type": "message",
+                "id": "root",
+                "parentId": None,
+                "timestamp": "2026-01-01T00:00:00Z",
+                "message": {
+                    "role": "assistant",
+                    "stopReason": "toolUse",
+                    "content": [
+                        {"type": "text", "text": "inspect"},
+                        {
+                            "type": "image",
+                            "data": "x" * 1024,
+                            "metadata": {"private": "discard"},
+                        },
+                        {
+                            "type": "toolCall",
+                            "id": "tool-1",
+                            "arguments": {"payload": "y" * 1024},
+                        },
+                    ],
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    _, message = next(dialogue_messages(str(session)))
+    assert message == {
+        "role": "assistant",
+        "stopReason": "toolUse",
+        "content": [{"type": "text", "text": "inspect"}, {"type": "toolCall"}],
+    }
+
+
 def test_conflicting_tail_cannot_expose_an_earlier_answer(tmp_path: Path) -> None:
     from ce_runner import agent
 

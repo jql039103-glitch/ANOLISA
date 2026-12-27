@@ -182,15 +182,44 @@ def _dialogue_records(path: str) -> Iterator[dict]:
 def dialogue_messages(path: str) -> Iterator[tuple[tuple[datetime, Decimal] | None, dict]]:
     """Keep links through tool and metadata entries without retaining their bodies."""
 
-    def dialogue(event: dict) -> dict | None:
+    def compact(event: dict) -> dict | None:
         msg = event.get("message")
         if (
-            event.get("type") == "message"
-            and isinstance(msg, dict)
-            and msg.get("role") in ("user", "assistant")
+            event.get("type") != "message"
+            or not isinstance(msg, dict)
+            or msg.get("role") not in ("user", "assistant")
         ):
-            return event
-        return None
+            return None
+
+        compact_msg: dict[str, Any] = {"role": msg["role"]}
+        for key in ("stopReason", "timestamp"):
+            if key in msg:
+                compact_msg[key] = msg[key]
+        content = msg.get("content")
+        if isinstance(content, str):
+            compact_msg["content"] = content
+        elif isinstance(content, list):
+            compact_content = []
+            for block in content:
+                if not isinstance(block, dict):
+                    continue
+                block_type = block.get("type")
+                if block_type == "text" and isinstance(block.get("text"), str):
+                    compact_content.append({"type": "text", "text": block["text"]})
+                elif block_type == "toolCall":
+                    compact_content.append({"type": "toolCall"})
+            compact_msg["content"] = compact_content
+
+        projected = {
+            key: event[key]
+            for key in ("type", "id", "parentId", "timestamp")
+            if key in event
+        }
+        projected["message"] = compact_msg
+        return projected
+
+    def dialogue(event: dict) -> dict | None:
+        return compact(event)
 
     for event in active_entries(_dialogue_records(path), dialogue):
         if event is not None:
