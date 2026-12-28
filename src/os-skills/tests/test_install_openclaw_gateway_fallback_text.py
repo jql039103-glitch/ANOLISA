@@ -42,6 +42,15 @@ class StyledFallbackTest(unittest.TestCase):
         )
         return self.mod.gateway_smoke_succeeded(result)
 
+    def scope_blocked(self, stdout: str = "", stderr: str = "", returncode: int = 0) -> bool:
+        result = subprocess.CompletedProcess(
+            ["openclaw", "agent", "--message", "hello"],
+            returncode,
+            stdout=stdout,
+            stderr=stderr,
+        )
+        return self.mod.gateway_scope_blocked(result)
+
     def test_plain_notice_is_blocked(self) -> None:
         self.assertFalse(self.smoke(stderr="EMBEDDED FALLBACK: pairing required"))
 
@@ -58,3 +67,14 @@ class StyledFallbackTest(unittest.TestCase):
 
     def test_nonzero_return_code_remains_failure(self) -> None:
         self.assertFalse(self.smoke(stdout="hello", returncode=1))
+
+    def test_pairing_marker_normalizes_each_stream(self) -> None:
+        styled = "\x1b[1mpairing\x1b[0m required"
+        self.assertFalse(self.smoke(stderr=styled))
+        self.assertFalse(self.smoke(stderr="pairing\nrequired"))
+        self.assertTrue(self.scope_blocked(stderr=styled))
+        self.assertTrue(self.scope_blocked(stderr="pairing\nrequired"))
+
+    def test_scope_marker_does_not_join_stdout_and_stderr(self) -> None:
+        self.assertTrue(self.smoke(stdout="pairing ", stderr="required"))
+        self.assertFalse(self.scope_blocked(stdout="pairing ", stderr="required"))

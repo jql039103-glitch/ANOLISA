@@ -2682,8 +2682,15 @@ def _plain_smoke_text(text: str) -> str:
     return " ".join(_ANSI_SGR_SEQUENCE.sub("", text or "").split())
 
 
+def _plain_smoke_streams(result) -> tuple[str, ...]:
+    """Normalize each gateway output stream without joining them together."""
+    return tuple(
+        _plain_smoke_text(getattr(result, stream, "")).lower()
+        for stream in ("stdout", "stderr")
+    )
+
+
 def gateway_smoke_succeeded(result):
-    output = completed_output(result).lower()
     blocked_markers = [
         "missing scope",
         "pairing required",
@@ -2692,16 +2699,17 @@ def gateway_smoke_succeeded(result):
     ]
     if result.returncode != 0:
         return False
-    for stream in (getattr(result, "stdout", ""), getattr(result, "stderr", "")):
-        if "embedded fallback" in _plain_smoke_text(stream).lower():
-            return False
-    return not any(marker in output for marker in blocked_markers)
+    streams = _plain_smoke_streams(result)
+    if any("embedded fallback" in stream for stream in streams):
+        return False
+    return not any(marker in stream for stream in streams for marker in blocked_markers)
 
 
 def gateway_scope_blocked(result):
-    output = completed_output(result).lower()
+    streams = _plain_smoke_streams(result)
     return any(
-        marker in output
+        marker in stream
+        for stream in streams
         for marker in [
             "missing scope: operator.write",
             "pairing required",
